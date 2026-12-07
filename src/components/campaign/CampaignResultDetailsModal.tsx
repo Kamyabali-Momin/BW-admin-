@@ -62,19 +62,12 @@ export function CampaignResultDetailsModal({
             className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-line bg-white shadow-lg"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
-              <div>
-                <h2
-                  id="campaign-result-details-title"
-                  className="text-lg font-semibold text-ink"
-                >
-                  Campaign Result Details
-                </h2>
-                {record && !loading && (
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    Record ID: {record.id}
-                  </p>
-                )}
-              </div>
+              <h2
+                id="campaign-result-details-title"
+                className="text-lg font-semibold text-ink"
+              >
+                Campaign Result Details
+              </h2>
               <button
                 type="button"
                 onClick={onClose}

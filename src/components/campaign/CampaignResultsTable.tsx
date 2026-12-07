@@ -198,13 +198,18 @@ export function CampaignResultsTable({
                     <SelectField
                       id={`${record.id}-casc`}
                       ariaLabel={`Approved By CASC for ${record.painterName}`}
-                      value={record.approvedByCasc}
+                      value={record.approvedByCasc === "Pending" ? "" : record.approvedByCasc}
+                      placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[126px]"
+                      className="w-[172px]"
                       disabled={Boolean(savingCells[`${record.id}:approvedByCasc`])}
                       onChange={(status) =>
-                        onApprovalChange(record.id, "approvedByCasc", status as ApprovalStatus)
+                        onApprovalChange(
+                          record.id,
+                          "approvedByCasc",
+                          (status || "Pending") as ApprovalStatus
+                        )
                       }
                     />
                   ) : (
@@ -216,13 +221,18 @@ export function CampaignResultsTable({
                     <SelectField
                       id={`${record.id}-finance`}
                       ariaLabel={`Approved By Finance for ${record.painterName}`}
-                      value={record.approvedByFinance}
+                      value={record.approvedByFinance === "Pending" ? "" : record.approvedByFinance}
+                      placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[126px]"
+                      className="w-[172px]"
                       disabled={Boolean(savingCells[`${record.id}:approvedByFinance`])}
                       onChange={(status) =>
-                        onApprovalChange(record.id, "approvedByFinance", status as ApprovalStatus)
+                        onApprovalChange(
+                          record.id,
+                          "approvedByFinance",
+                          (status || "Pending") as ApprovalStatus
+                        )
                       }
                     />
                   ) : (
@@ -237,16 +247,21 @@ export function CampaignResultsTable({
                     <SelectField
                       id={`${record.id}-ho`}
                       ariaLabel={`Approved By HO Commercial for ${record.painterName}`}
-                      value={record.approvedByHoCommercial}
+                      value={
+                        record.approvedByHoCommercial === "Pending"
+                          ? ""
+                          : record.approvedByHoCommercial
+                      }
+                      placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[126px]"
+                      className="w-[172px]"
                       disabled={Boolean(savingCells[`${record.id}:approvedByHoCommercial`])}
                       onChange={(status) =>
                         onApprovalChange(
                           record.id,
                           "approvedByHoCommercial",
-                          status as ApprovalStatus
+                          (status || "Pending") as ApprovalStatus
                         )
                       }
                     />

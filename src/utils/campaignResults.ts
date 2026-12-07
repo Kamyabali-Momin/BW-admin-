@@ -25,7 +25,6 @@ export const APPROVED_BY_OPTIONS: { value: ApprovedByFilter; label: string }[] =
 
 export const APPROVAL_STATUS_OPTIONS: { value: ApprovalStatus; label: string }[] = [
   { value: "Approved", label: "Approved" },
-  { value: "Pending", label: "Pending" },
   { value: "Rejected", label: "Rejected" },
 ];
 
