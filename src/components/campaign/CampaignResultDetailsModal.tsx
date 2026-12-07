@@ -142,7 +142,7 @@ export function CampaignResultDetailsModal({
                       }
                     />
                     <DetailField label="Slab" value={formatSlabValue(record.slabName)} />
-                    <DetailField label="Gift Choose" value={formatGiftValue(record.giftChoose)} />
+                    <DetailField label="Popup Address" value={formatGiftValue(record.giftChoose)} />
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-ink-muted">Popup Fields</p>
                       <StatusBadge status={record.popupFields} stageLabel="Popup Fields" />

@@ -52,7 +52,7 @@ const COLUMNS: ColumnConfig[] = [
   { key: "painterName", label: "Painter Name", minWidth: "min-w-[155px]", sortable: true },
   { key: "mobile", label: "Mobile", minWidth: "min-w-[125px]", sortable: true },
   { key: "slabName", label: "Slab", minWidth: "min-w-[95px]", sortable: true },
-  { key: "giftChoose", label: "Gift Choose", minWidth: "min-w-[135px]", sortable: true },
+  { key: "giftChoose", label: "Popup Address", minWidth: "min-w-[135px]", sortable: true },
   { key: "popupFields", label: "Popup Fields", minWidth: "min-w-[115px]", sortable: true },
   {
     key: "approvedByFinance",
