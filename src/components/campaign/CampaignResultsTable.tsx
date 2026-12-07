@@ -19,7 +19,6 @@ import type {
 } from "../../types/campaignResults";
 import {
   APPROVAL_STATUS_OPTIONS,
-  formatGiftValue,
   formatMobileNumber,
   formatSlabValue,
 } from "../../utils/campaignResults";
@@ -52,15 +51,14 @@ const COLUMNS: ColumnConfig[] = [
   { key: "painterName", label: "Painter Name", minWidth: "min-w-[155px]", sortable: true },
   { key: "mobile", label: "Mobile", minWidth: "min-w-[125px]", sortable: true },
   { key: "slabName", label: "Slab", minWidth: "min-w-[95px]", sortable: true },
-  { key: "giftChoose", label: "Popup Address", minWidth: "min-w-[135px]", sortable: true },
-  { key: "popupFields", label: "Popup Fields", minWidth: "min-w-[115px]", sortable: true },
+  { key: "popupFields", label: "Popup Filled", minWidth: "min-w-[115px]", sortable: true },
   {
     key: "approvedByFinance",
-    label: "Approved By Finance",
+    label: "Approval By Finance",
     minWidth: "min-w-[180px]",
     sortable: true,
   },
-  { key: "approvedByCasc", label: "Approved By CASC", minWidth: "min-w-[180px]", sortable: true },
+  { key: "approvedByCasc", label: "Approval By CASC", minWidth: "min-w-[180px]", sortable: true },
   { key: "finalApproved", label: "Final Approved", minWidth: "min-w-[130px]", sortable: true },
   { key: "action", label: "Action", minWidth: "min-w-[76px]", sortable: false, align: "center" },
 ];
@@ -111,7 +109,7 @@ export function CampaignResultsTable({
       aria-label="Campaign results table, scroll horizontally to view all columns"
       aria-busy={loading}
     >
-      <table className="w-full min-w-[1280px] border-collapse text-left">
+      <table className="w-full min-w-[1160px] border-collapse text-left">
         <thead className="bg-thead">
           <tr>
             {COLUMNS.map((col) =>
@@ -187,17 +185,14 @@ export function CampaignResultsTable({
                 <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink-soft">
                   {formatSlabValue(record.slabName)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink">
-                  {formatGiftValue(record.giftChoose)}
-                </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
-                  <StatusBadge status={record.popupFields} stageLabel="Popup Fields" />
+                  <StatusBadge status={record.popupFields} stageLabel="Popup Filled" />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
                   {canEdit ? (
                     <SelectField
                       id={`${record.id}-finance`}
-                      ariaLabel={`Approved By Finance for ${record.painterName}`}
+                      ariaLabel={`Approval By Finance for ${record.painterName}`}
                       value={record.approvedByFinance === "Pending" ? "" : record.approvedByFinance}
                       placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
@@ -215,7 +210,7 @@ export function CampaignResultsTable({
                   ) : (
                     <StatusBadge
                       status={record.approvedByFinance}
-                      stageLabel="Approved By Finance"
+                      stageLabel="Approval By Finance"
                     />
                   )}
                 </td>
@@ -223,7 +218,7 @@ export function CampaignResultsTable({
                   {canEdit ? (
                     <SelectField
                       id={`${record.id}-casc`}
-                      ariaLabel={`Approved By CASC for ${record.painterName}`}
+                      ariaLabel={`Approval By CASC for ${record.painterName}`}
                       value={record.approvedByCasc === "Pending" ? "" : record.approvedByCasc}
                       placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
@@ -239,7 +234,7 @@ export function CampaignResultsTable({
                       }
                     />
                   ) : (
-                    <StatusBadge status={record.approvedByCasc} stageLabel="Approved By CASC" />
+                    <StatusBadge status={record.approvedByCasc} stageLabel="Approval By CASC" />
                   )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
@@ -345,11 +340,11 @@ function LoadingSkeletonRows() {
             <td key={`${idx}-${col.key}`} className="px-3 py-3">
               <div
                 className={`animate-pulse rounded bg-field ${
-                  colIdx === 6 || colIdx === 7
+                  colIdx === 5 || colIdx === 6
                     ? "h-9 w-[172px] rounded-md"
-                    : colIdx === 5 || colIdx === 8
+                    : colIdx === 4 || colIdx === 7
                       ? "h-6 w-20 rounded-full"
-                      : colIdx === 9
+                      : colIdx === 8
                         ? "mx-auto h-8 w-8 rounded-md"
                         : "h-4 w-24"
                 }`}

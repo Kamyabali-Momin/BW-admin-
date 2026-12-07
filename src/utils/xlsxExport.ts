@@ -7,10 +7,10 @@ const EXPORT_HEADERS = [
   "Painter Name",
   "Mobile",
   "Slab",
-  "Popup Address",
-  "Popup Fields",
-  "Approved By Finance",
-  "Approved By CASC",
+  "Gift Chosen",
+  "Popup Filled",
+  "Approval By Finance",
+  "Approval By CASC",
   "Final Approved",
 ] as const;
 

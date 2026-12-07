@@ -142,10 +142,10 @@ export function CampaignResultDetailsModal({
                       }
                     />
                     <DetailField label="Slab" value={formatSlabValue(record.slabName)} />
-                    <DetailField label="Popup Address" value={formatGiftValue(record.giftChoose)} />
+                    <DetailField label="Gift Chosen" value={formatGiftValue(record.giftChoose)} />
                     <div>
-                      <p className="mb-1.5 text-xs font-medium text-ink-muted">Popup Fields</p>
-                      <StatusBadge status={record.popupFields} stageLabel="Popup Fields" />
+                      <p className="mb-1.5 text-xs font-medium text-ink-muted">Popup Filled</p>
+                      <StatusBadge status={record.popupFields} stageLabel="Popup Filled" />
                     </div>
                     <div className="sm:col-span-2 lg:col-span-3">
                       <p className="text-xs font-medium text-ink-muted">Slab Details</p>
@@ -156,20 +156,20 @@ export function CampaignResultDetailsModal({
                   <DetailSection title="Approval Information">
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-ink-muted">
-                        Approved By Finance
+                        Approval By Finance
                       </p>
                       <StatusBadge
                         status={record.approvedByFinance}
-                        stageLabel="Approved By Finance"
+                        stageLabel="Approval By Finance"
                       />
                     </div>
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-ink-muted">
-                        Approved By CASC
+                        Approval By CASC
                       </p>
                       <StatusBadge
                         status={record.approvedByCasc}
-                        stageLabel="Approved By CASC"
+                        stageLabel="Approval By CASC"
                       />
                     </div>
                     <div>
