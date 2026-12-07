@@ -1,31 +1,60 @@
-export type ApprovalStatus = "Approved" | "Not Approved";
+export type ApprovalStatus = "Approved" | "Pending" | "Rejected";
 
 export type ApprovalStageKey =
-  | "approvedByCase"
+  | "approvedByCasc"
   | "approvedByFinance"
-  | "approvedByHoCommercial"
-  | "finalApproved";
+  | "approvedByHoCommercial";
 
-export type ApprovedByFilter =
-  | "All"
-  | "CASE"
-  | "Finance"
-  | "HO Commercial"
-  | "Final Approved";
+export type CampaignNameOption =
+  | ""
+  | "Jodi Campaign"
+  | "Lakshaya"
+  | "Lakshaya 2.0"
+  | "Seep Guard";
+
+export type ApprovedByFilter = "" | "CASC" | "Finance" | "HO Commercial";
+
+export interface CampaignSlabOption {
+  id: string;
+  name: string;
+}
+
+export interface CampaignOption {
+  id: string;
+  name: Exclude<CampaignNameOption, "">;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  slabs: CampaignSlabOption[];
+}
+
+export interface SlabDetailItem {
+  slabName: string;
+  targetRange?: string;
+  rewardPoints?: number;
+}
 
 export interface CampaignResultRecord {
   id: string;
+  campaignId: string;
+  campaignName: Exclude<CampaignNameOption, "">;
+  campaignStartDate: string;
+  campaignEndDate: string;
+  painterId: string;
   painterName: string;
+  inflCode: string;
   mobile: string | null;
   address: string | null;
   city: string | null;
   pinCode: string | null;
-  approvedByCase: ApprovalStatus;
+  pointsEarned: number | null;
+  slabId: string | null;
+  slabName: string | null;
+  slabDetails: SlabDetailItem[] | string | null;
+  approvedByCasc: ApprovalStatus;
   approvedByFinance: ApprovalStatus;
   approvedByHoCommercial: ApprovalStatus;
+  /** Automatically calculated read-only status derived from CASC, Finance, and HO Commercial */
   finalApproved: ApprovalStatus;
-  /** ISO date string (YYYY-MM-DD) used for campaign/approval date range filtering */
-  campaignDate: string;
 }
 
 export interface UpdateCampaignApprovalPayload {
@@ -35,18 +64,20 @@ export interface UpdateCampaignApprovalPayload {
 }
 
 export interface CampaignResultsFilterValues {
-  fromDate: string; // YYYY-MM-DD or ""
-  toDate: string; // YYYY-MM-DD or ""
+  campaignName: CampaignNameOption;
+  slabId: string; // "" when Not Selected
   approvedBy: ApprovedByFilter;
 }
 
 export type CampaignSortKey =
+  | "campaignName"
   | "painterName"
   | "mobile"
   | "address"
   | "city"
   | "pinCode"
-  | "approvedByCase"
+  | "slabName"
+  | "approvedByCasc"
   | "approvedByFinance"
   | "approvedByHoCommercial"
   | "finalApproved";
@@ -57,9 +88,9 @@ export interface CampaignSortRule {
 }
 
 export interface CampaignResultsQuery {
-  fromDate?: string;
-  toDate?: string;
-  approvedBy: ApprovedByFilter;
+  campaignName?: Exclude<CampaignNameOption, "">;
+  slabId?: string;
+  approvedBy?: Exclude<ApprovedByFilter, "">;
   page: number;
   pageSize: number;
   sort?: CampaignSortRule | null;
@@ -78,6 +109,7 @@ export interface CampaignResultsResponse {
 export type CampaignResultsErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "NOT_FOUND"
   | "NETWORK_ERROR"
   | "TIMEOUT"
   | "INVALID_RESPONSE"

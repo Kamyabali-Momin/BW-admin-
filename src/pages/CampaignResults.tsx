@@ -4,6 +4,7 @@ import { PageHeaderCard } from "../components/ui/PageHeaderCard";
 import { TablePagination } from "../components/ui/TablePagination";
 import { CampaignResultsFilters } from "../components/campaign/CampaignResultsFilters";
 import { CampaignResultsTable } from "../components/campaign/CampaignResultsTable";
+import { CampaignResultDetailsModal } from "../components/campaign/CampaignResultDetailsModal";
 import { useCampaignResults } from "../components/campaign/useCampaignResults";
 
 export function CampaignResults() {
@@ -18,7 +19,7 @@ export function CampaignResults() {
       <div className="min-w-0 max-w-full space-y-5">
         <PageHeaderCard
           title="Campaign Results"
-          description="Review painter campaign entries and manage multi-stage approval statuses across CASE, Finance, and HO Commercial."
+          description="Review painter campaign entries, rewards, and multi-stage approval statuses across CASC, Finance, and HO Commercial."
         />
         <section
           role="alert"
@@ -41,19 +42,24 @@ export function CampaignResults() {
     <div className="min-w-0 max-w-full space-y-5">
       <PageHeaderCard
         title="Campaign Results"
-        description="Review painter campaign entries and manage multi-stage approval statuses across CASE, Finance, and HO Commercial."
+        description="Review painter campaign entries, rewards, and multi-stage approval statuses across CASC, Finance, and HO Commercial."
       />
 
       <section className="rounded-lg bg-white px-4 py-5 shadow-card sm:px-6">
         <CampaignResultsFilters
           values={vm.draft}
-          fromDateError={vm.fromDateError}
-          toDateError={vm.toDateError}
+          slabs={vm.slabs}
+          slabsLoading={vm.slabsLoading}
           loading={vm.loading}
-          onChange={vm.updateFilter}
-          onManualDateError={vm.setFieldManualError}
+          exporting={vm.exporting}
+          canExport={vm.canExport}
+          hasRecordsToExport={vm.total > 0}
+          onCampaignChange={vm.changeCampaignName}
+          onSlabChange={vm.changeSlab}
+          onApprovedByChange={vm.changeApprovedBy}
           onSearch={vm.search}
           onReset={vm.reset}
+          onExport={vm.exportResults}
         />
       </section>
 
@@ -79,18 +85,18 @@ export function CampaignResults() {
           )}
         </div>
 
-        {vm.saveError && (
+        {vm.actionError && (
           <div
             role="alert"
             className="mb-4 flex items-center justify-between gap-3 rounded-md border border-[#F8C8D2] bg-[#FDECEF] px-3 py-2 text-xs font-medium text-[#D62849]"
           >
             <span className="flex items-center gap-2">
               <AlertCircleIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{vm.saveError}</span>
+              <span>{vm.actionError}</span>
             </span>
             <button
               type="button"
-              onClick={vm.dismissSaveError}
+              onClick={vm.dismissActionError}
               aria-label="Dismiss error"
               className="rounded p-0.5 hover:bg-white/60"
             >
@@ -109,6 +115,7 @@ export function CampaignResults() {
           sort={vm.sort}
           onSort={vm.toggleSort}
           onApprovalChange={vm.updateApproval}
+          onViewDetails={vm.openDetails}
           onResetFilters={vm.reset}
           onRetry={vm.retry}
         />
@@ -125,6 +132,15 @@ export function CampaignResults() {
           />
         )}
       </section>
+
+      <CampaignResultDetailsModal
+        open={vm.detailsOpen}
+        record={vm.detailsRecord}
+        loading={vm.detailsLoading}
+        error={vm.detailsError}
+        onRetry={vm.retryDetails}
+        onClose={vm.closeDetails}
+      />
     </div>
   );
 }

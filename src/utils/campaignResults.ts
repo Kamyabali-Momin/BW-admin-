@@ -1,142 +1,121 @@
-import { format, isValid, parse, parseISO } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
 import type {
   ApprovalStageKey,
   ApprovalStatus,
   ApprovedByFilter,
+  CampaignNameOption,
   CampaignResultRecord,
   CampaignResultsFilterValues,
 } from "../types/campaignResults";
 
+export const CAMPAIGN_NAME_OPTIONS: { value: CampaignNameOption; label: string }[] = [
+  { value: "", label: "Not Selected" },
+  { value: "Jodi Campaign", label: "Jodi Campaign" },
+  { value: "Lakshaya", label: "Lakshaya" },
+  { value: "Lakshaya 2.0", label: "Lakshaya 2.0" },
+  { value: "Seep Guard", label: "Seep Guard" },
+];
+
 export const APPROVED_BY_OPTIONS: { value: ApprovedByFilter; label: string }[] = [
-  { value: "All", label: "All" },
-  { value: "CASE", label: "CASE" },
+  { value: "", label: "Not Selected" },
+  { value: "CASC", label: "CASC" },
   { value: "Finance", label: "Finance" },
   { value: "HO Commercial", label: "HO Commercial" },
-  { value: "Final Approved", label: "Final Approved" },
+];
+
+export const APPROVAL_STATUS_OPTIONS: { value: ApprovalStatus; label: string }[] = [
+  { value: "Approved", label: "Approved" },
+  { value: "Pending", label: "Pending" },
+  { value: "Rejected", label: "Rejected" },
 ];
 
 export const DEFAULT_CAMPAIGN_FILTERS: CampaignResultsFilterValues = {
-  fromDate: "",
-  toDate: "",
-  approvedBy: "All",
+  campaignName: "",
+  slabId: "",
+  approvedBy: "",
 };
 
 /**
- * Formats ISO date (YYYY-MM-DD) for display as DD/MM/YYYY.
+ * Formats an ISO date string (YYYY-MM-DD) using the application display format (dd MMM yyyy).
  */
-export function formatDisplayDate(isoDate: string): string {
-  if (!isoDate) return "";
+export function formatCampaignDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return "-";
   const parsed = parseISO(isoDate);
-  return isValid(parsed) ? format(parsed, "dd/MM/yyyy") : "";
+  return isValid(parsed) ? format(parsed, "dd MMM yyyy") : "-";
 }
 
 /**
- * Parses user-entered date strings in DD/MM/YYYY or YYYY-MM-DD format into ISO YYYY-MM-DD.
- * Returns null if the string cannot be parsed into a valid calendar date.
+ * Formats mobile numbers cleanly, preserving leading digits and country codes.
  */
-export function parseManualDateInput(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return "";
-
-  const dmyMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
-  if (dmyMatch) {
-    const parsed = parse(trimmed, "dd/MM/yyyy", new Date());
-    if (isValid(parsed) && format(parsed, "dd/MM/yyyy") === trimmed) {
-      return format(parsed, "yyyy-MM-dd");
-    }
-    return null;
-  }
-
-  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (isoMatch) {
-    const parsed = parse(trimmed, "yyyy-MM-dd", new Date());
-    if (isValid(parsed) && format(parsed, "yyyy-MM-dd") === trimmed) {
-      return trimmed;
-    }
-    return null;
-  }
-
-  return null;
-}
-
-/**
- * Validates From Date and To Date filters.
- * Ensures To Date is not earlier than From Date.
- */
-export function validateDateRange(
-  fromDate: string,
-  toDate: string
-): { fromError?: string; toError?: string } {
-  const errors: { fromError?: string; toError?: string } = {};
-
-  if (fromDate && !isValid(parseISO(fromDate))) {
-    errors.fromError = "Please select a valid From Date.";
-  }
-  if (toDate && !isValid(parseISO(toDate))) {
-    errors.toError = "Please select a valid To Date.";
-  }
-
-  if (!errors.fromError && !errors.toError && fromDate && toDate && toDate < fromDate) {
-    errors.toError = "To Date must not be earlier than From Date.";
-  }
-
-  return errors;
-}
-
-/**
- * Formats a mobile number for display while preserving country codes and fallback for missing values.
- */
-export function formatMaskedMobile(mobile: string | null | undefined): string {
-  if (!mobile || !mobile.trim()) return "—";
+export function formatMobileNumber(mobile: string | null | undefined): string {
+  if (!mobile || !mobile.trim()) return "-";
   return mobile.trim();
 }
 
 /**
- * Formats postal/PIN codes as strings, preserving leading zeros.
+ * Formats postal/PIN codes as text, preserving leading zeros.
  */
 export function formatPostalCode(pinCode: string | number | null | undefined): string {
-  if (pinCode === null || pinCode === undefined) return "—";
+  if (pinCode === null || pinCode === undefined) return "-";
   const text = String(pinCode).trim();
-  return text.length > 0 ? text : "—";
+  return text.length > 0 ? text : "-";
 }
 
 /**
- * Normalizes raw approval values into the two supported dropdown states:
- * "Approved" | "Not Approved".
+ * Formats slab name/value for display; returns "-" when unavailable.
+ */
+export function formatSlabValue(slabName: string | null | undefined): string {
+  if (!slabName) return "-";
+  const trimmed = slabName.trim();
+  if (!trimmed || trimmed.toLowerCase() === "n/a" || trimmed.toLowerCase() === "null") {
+    return "-";
+  }
+  return trimmed;
+}
+
+/**
+ * Normalizes raw approval values into "Approved" | "Pending" | "Rejected".
+ * Defaults missing/incomplete values to "Pending".
  */
 export function normalizeApprovalStatus(value: unknown): ApprovalStatus {
-  if (typeof value === "string" && value.trim().toLowerCase() === "approved") {
-    return "Approved";
-  }
-  return "Not Approved";
+  if (typeof value !== "string") return "Pending";
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "approved") return "Approved";
+  if (normalized === "rejected") return "Rejected";
+  return "Pending";
 }
 
 /**
- * Validates and resolves Final Approval status against the sequential approval workflow:
- * Painter Campaign Entry -> CASE -> Finance -> HO Commercial -> Final Approved.
- * Guarantees a record with any unapproved stage is never displayed as finally approved.
+ * Automatically calculates Final Approved status from CASC, Finance, and HO Commercial:
+ * - Rejected: if any stage is Rejected
+ * - Approved: if all three stages are Approved
+ * - Pending: otherwise (one or more Pending/missing and none Rejected)
  */
 export function resolveFinalApprovalStatus(record: {
-  approvedByCase: ApprovalStatus;
+  approvedByCasc: ApprovalStatus;
   approvedByFinance: ApprovalStatus;
   approvedByHoCommercial: ApprovalStatus;
-  finalApproved: ApprovalStatus;
 }): ApprovalStatus {
-  const allStagesApproved =
-    record.approvedByCase === "Approved" &&
-    record.approvedByFinance === "Approved" &&
-    record.approvedByHoCommercial === "Approved";
+  const stages = [
+    record.approvedByCasc,
+    record.approvedByFinance,
+    record.approvedByHoCommercial,
+  ];
 
-  if (!allStagesApproved) {
-    return "Not Approved";
+  if (stages.some((s) => s === "Rejected")) {
+    return "Rejected";
   }
 
-  return record.finalApproved === "Approved" ? "Approved" : "Not Approved";
+  if (stages.every((s) => s === "Approved")) {
+    return "Approved";
+  }
+
+  return "Pending";
 }
 
 /**
- * Applies an approval dropdown change for a stage and keeps Final Approved consistent
- * with CASE, Finance, and HO Commercial approvals.
+ * Applies an approval dropdown change for CASC, Finance, or HO Commercial and
+ * automatically recalculates Final Approved.
  */
 export function applyStageApprovalUpdate(
   record: CampaignResultRecord,
@@ -148,41 +127,39 @@ export function applyStageApprovalUpdate(
     [stage]: status,
   };
 
-  if (stage !== "finalApproved") {
-    const allStagesApproved =
-      updated.approvedByCase === "Approved" &&
-      updated.approvedByFinance === "Approved" &&
-      updated.approvedByHoCommercial === "Approved";
-    updated.finalApproved = allStagesApproved ? "Approved" : "Not Approved";
-  } else {
-    updated.finalApproved = resolveFinalApprovalStatus(updated);
-  }
+  return {
+    ...updated,
+    finalApproved: resolveFinalApprovalStatus(updated),
+  };
+}
 
-  return updated;
+export function normalizeCampaignRecord(raw: CampaignResultRecord): CampaignResultRecord {
+  const approvedByCasc = normalizeApprovalStatus(raw.approvedByCasc);
+  const approvedByFinance = normalizeApprovalStatus(raw.approvedByFinance);
+  const approvedByHoCommercial = normalizeApprovalStatus(raw.approvedByHoCommercial);
+
+  return {
+    ...raw,
+    slabName: formatSlabValue(raw.slabName) === "-" ? null : raw.slabName?.trim() ?? null,
+    approvedByCasc,
+    approvedByFinance,
+    approvedByHoCommercial,
+    finalApproved: resolveFinalApprovalStatus({
+      approvedByCasc,
+      approvedByFinance,
+      approvedByHoCommercial,
+    }),
+  };
 }
 
 export function hasActiveCampaignFilters(filters: CampaignResultsFilterValues): boolean {
-  return Boolean(filters.fromDate || filters.toDate || filters.approvedBy !== "All");
+  return Boolean(filters.campaignName || filters.slabId || filters.approvedBy);
 }
 
 export function countActiveCampaignFilters(filters: CampaignResultsFilterValues): number {
   let count = 0;
-  if (filters.fromDate || filters.toDate) count += 1;
-  if (filters.approvedBy !== "All") count += 1;
+  if (filters.campaignName) count += 1;
+  if (filters.slabId) count += 1;
+  if (filters.approvedBy) count += 1;
   return count;
-}
-
-export function normalizeCampaignRecord(raw: CampaignResultRecord): CampaignResultRecord {
-  const normalized: CampaignResultRecord = {
-    ...raw,
-    approvedByCase: normalizeApprovalStatus(raw.approvedByCase),
-    approvedByFinance: normalizeApprovalStatus(raw.approvedByFinance),
-    approvedByHoCommercial: normalizeApprovalStatus(raw.approvedByHoCommercial),
-    finalApproved: normalizeApprovalStatus(raw.finalApproved),
-  };
-
-  return {
-    ...normalized,
-    finalApproved: resolveFinalApprovalStatus(normalized),
-  };
 }

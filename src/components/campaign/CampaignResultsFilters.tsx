@@ -1,33 +1,56 @@
-import { Loader2Icon, RotateCcwIcon, SearchIcon } from "lucide-react";
-import { DatePickerField } from "../ui/DatePickerField";
-import { SelectField } from "../ui/SelectField";
-import type { ApprovedByFilter, CampaignResultsFilterValues } from "../../types/campaignResults";
-import { APPROVED_BY_OPTIONS } from "../../utils/campaignResults";
+import { DownloadIcon, Loader2Icon, RotateCcwIcon, SearchIcon } from "lucide-react";
+import { SelectField, type SelectOption } from "../ui/SelectField";
+import type {
+  ApprovedByFilter,
+  CampaignNameOption,
+  CampaignResultsFilterValues,
+  CampaignSlabOption,
+} from "../../types/campaignResults";
+import { APPROVED_BY_OPTIONS, CAMPAIGN_NAME_OPTIONS } from "../../utils/campaignResults";
 
 interface CampaignResultsFiltersProps {
   values: CampaignResultsFilterValues;
-  fromDateError?: string;
-  toDateError?: string;
+  slabs: CampaignSlabOption[];
+  slabsLoading: boolean;
   loading: boolean;
-  onChange: <K extends keyof CampaignResultsFilterValues>(
-    key: K,
-    value: CampaignResultsFilterValues[K]
-  ) => void;
-  onManualDateError: (field: "fromDate" | "toDate", message: string | undefined) => void;
+  exporting: boolean;
+  canExport: boolean;
+  hasRecordsToExport: boolean;
+  onCampaignChange: (campaignName: CampaignNameOption) => void;
+  onSlabChange: (slabId: string) => void;
+  onApprovedByChange: (approvedBy: ApprovedByFilter) => void;
   onSearch: () => void;
   onReset: () => void;
+  onExport: () => void;
 }
 
 export function CampaignResultsFilters({
   values,
-  fromDateError,
-  toDateError,
+  slabs,
+  slabsLoading,
   loading,
-  onChange,
-  onManualDateError,
+  exporting,
+  canExport,
+  hasRecordsToExport,
+  onCampaignChange,
+  onSlabChange,
+  onApprovedByChange,
   onSearch,
   onReset,
+  onExport,
 }: CampaignResultsFiltersProps) {
+  const slabDisabled = !values.campaignName || slabsLoading || slabs.length === 0;
+  const slabOptions: SelectOption[] = [
+    { value: "", label: "Not Selected" },
+    ...slabs.map((s) => ({ value: s.id, label: s.name })),
+  ];
+
+  const slabTitle = !values.campaignName
+    ? "Select a Campaign Name first"
+    : slabs.length === 0 && !slabsLoading
+      ? "Selected campaign has no slabs"
+      : undefined;
+
   return (
     <form
       onSubmit={(e) => {
@@ -37,49 +60,45 @@ export function CampaignResultsFilters({
       noValidate
       aria-label="Campaign results filters"
     >
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-3">
-          <DatePickerField
-            id="campaign-from-date"
-            label="From Date"
-            placeholder="Select From Date"
-            value={values.fromDate}
-            onChange={(v) => onChange("fromDate", v)}
-            error={fromDateError}
-            onInvalidManualInput={(msg) => onManualDateError("fromDate", msg)}
+      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div>
+          <SelectField
+            id="campaign-name-filter"
+            label="Campaign Name"
+            value={values.campaignName}
+            options={CAMPAIGN_NAME_OPTIONS}
+            onChange={(v) => onCampaignChange(v as CampaignNameOption)}
           />
         </div>
 
-        <div className="lg:col-span-3">
-          <DatePickerField
-            id="campaign-to-date"
-            label="To Date"
-            placeholder="Select To Date"
-            value={values.toDate}
-            onChange={(v) => onChange("toDate", v)}
-            minDate={values.fromDate || undefined}
-            error={toDateError}
-            onInvalidManualInput={(msg) => onManualDateError("toDate", msg)}
+        <div>
+          <SelectField
+            id="campaign-slab-filter"
+            label="Slab"
+            value={values.slabId}
+            options={slabOptions}
+            disabled={slabDisabled}
+            title={slabTitle}
+            onChange={onSlabChange}
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div>
           <SelectField
             id="campaign-approved-by"
             label="Approved By"
             value={values.approvedBy}
             options={APPROVED_BY_OPTIONS}
-            onChange={(v) => onChange("approvedBy", v as ApprovedByFilter)}
+            onChange={(v) => onApprovedByChange(v as ApprovedByFilter)}
           />
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-3">
-          <span aria-hidden="true" className="mb-1.5 hidden h-[19px] lg:block" />
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <div className="flex flex-wrap items-center gap-2.5 lg:flex-nowrap">
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-65 sm:flex-initial"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-65"
             >
               {loading ? (
                 <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -93,11 +112,32 @@ export function CampaignResultsFilters({
               type="button"
               onClick={onReset}
               disabled={loading}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#EEEEF0] px-5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-[#E2E2E6] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-65 sm:flex-initial"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#EEEEF0] px-4 text-sm font-medium text-ink transition-colors duration-150 hover:bg-[#E2E2E6] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-65"
             >
               <RotateCcwIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
             </button>
+
+            {canExport && (
+              <button
+                type="button"
+                onClick={onExport}
+                disabled={loading || exporting || !hasRecordsToExport}
+                title={
+                  !hasRecordsToExport
+                    ? "No matching records available to export"
+                    : "Export matching campaign results to Excel"
+                }
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-brand hover:bg-brand-soft/40 hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {exporting ? (
+                  <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <DownloadIcon className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{exporting ? "Exporting..." : "Export"}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  fetchAllMatchingCampaignResultsForExport,
+  fetchCampaignResultById,
   fetchCampaignResults,
+  fetchSlabsForCampaign,
   updateCampaignApproval,
 } from "../../services/campaignResultsService";
 import {
   type ApprovalStageKey,
   type ApprovalStatus,
+  type ApprovedByFilter,
+  type CampaignNameOption,
   type CampaignResultRecord,
   type CampaignResultsFilterValues,
   CampaignResultsServiceError,
+  type CampaignSlabOption,
   type CampaignSortKey,
   type CampaignSortRule,
 } from "../../types/campaignResults";
@@ -18,18 +24,19 @@ import {
   countActiveCampaignFilters,
   DEFAULT_CAMPAIGN_FILTERS,
   hasActiveCampaignFilters,
-  validateDateRange,
 } from "../../utils/campaignResults";
+import { downloadCampaignResultsXlsx } from "../../utils/xlsxExport";
 
 export function useCampaignResults() {
   const session = getAuthSession();
   const canView = hasPermission("campaign_results:view", session);
   const canEdit = hasPermission("campaign_results:edit", session);
+  const canExport = hasPermission("campaign_results:export", session);
 
   const [draft, setDraft] = useState<CampaignResultsFilterValues>(DEFAULT_CAMPAIGN_FILTERS);
   const [applied, setApplied] = useState<CampaignResultsFilterValues>(DEFAULT_CAMPAIGN_FILTERS);
-  const [manualErrors, setManualErrors] = useState<{ fromDate?: string; toDate?: string }>({});
-  const [submittedValidation, setSubmittedValidation] = useState(false);
+  const [slabs, setSlabs] = useState<CampaignSlabOption[]>([]);
+  const [slabsLoading, setSlabsLoading] = useState(false);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -42,16 +49,54 @@ export function useCampaignResults() {
   const [source, setSource] = useState<"api" | "mock">("mock");
   const [loading, setLoading] = useState<boolean>(canView);
   const [error, setError] = useState<CampaignResultsServiceError | null>(null);
+
   const [savingCells, setSavingCells] = useState<Record<string, boolean>>({});
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [detailsRecord, setDetailsRecord] = useState<CampaignResultRecord | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
 
   const requestIdRef = useRef(0);
+  const slabsRequestIdRef = useRef(0);
+  const detailsRequestIdRef = useRef(0);
 
-  const rangeErrors = validateDateRange(draft.fromDate, draft.toDate);
-  const fromDateError =
-    manualErrors.fromDate ?? (submittedValidation ? rangeErrors.fromError : undefined);
-  const toDateError = manualErrors.toDate ?? rangeErrors.toError;
+  // Load slabs dynamically whenever Campaign Name changes
+  useEffect(() => {
+    const reqId = ++slabsRequestIdRef.current;
+    const controller = new AbortController();
 
+    if (!canView || !draft.campaignName) {
+      setSlabs([]);
+      setSlabsLoading(false);
+      return () => controller.abort();
+    }
+
+    setSlabsLoading(true);
+    fetchSlabsForCampaign(draft.campaignName, { signal: controller.signal })
+      .then((list) => {
+        if (reqId !== slabsRequestIdRef.current) return;
+        setSlabs(list);
+        setSlabsLoading(false);
+      })
+      .catch((err) => {
+        if (reqId !== slabsRequestIdRef.current) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setSlabs([]);
+        setSlabsLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [canView, draft.campaignName]);
+
+  // Fetch paginated campaign results
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     const controller = new AbortController();
@@ -66,9 +111,9 @@ export function useCampaignResults() {
 
     fetchCampaignResults(
       {
-        fromDate: applied.fromDate || undefined,
-        toDate: applied.toDate || undefined,
-        approvedBy: applied.approvedBy,
+        campaignName: applied.campaignName || undefined,
+        slabId: applied.slabId || undefined,
+        approvedBy: applied.approvedBy || undefined,
         page,
         pageSize,
         sort,
@@ -105,32 +150,24 @@ export function useCampaignResults() {
     };
   }, [applied, canView, page, pageSize, sort, refreshTick]);
 
-  function updateFilter<K extends keyof CampaignResultsFilterValues>(
-    key: K,
-    value: CampaignResultsFilterValues[K]
-  ) {
-    setDraft((prev) => ({ ...prev, [key]: value }));
+  function changeCampaignName(campaignName: CampaignNameOption) {
+    setDraft((prev) => ({
+      ...prev,
+      campaignName,
+      slabId: "",
+    }));
   }
 
-  function setFieldManualError(field: "fromDate" | "toDate", message: string | undefined) {
-    setManualErrors((prev) => {
-      if (prev[field] === message) return prev;
-      return { ...prev, [field]: message };
-    });
+  function changeSlab(slabId: string) {
+    setDraft((prev) => ({ ...prev, slabId }));
+  }
+
+  function changeApprovedBy(approvedBy: ApprovedByFilter) {
+    setDraft((prev) => ({ ...prev, approvedBy }));
   }
 
   function search() {
-    setSubmittedValidation(true);
-    const currentRangeErrors = validateDateRange(draft.fromDate, draft.toDate);
-    if (
-      manualErrors.fromDate ||
-      manualErrors.toDate ||
-      currentRangeErrors.fromError ||
-      currentRangeErrors.toError
-    ) {
-      return;
-    }
-
+    setActionError(null);
     setPage(1);
     setApplied({ ...draft });
     setRefreshTick((t) => t + 1);
@@ -139,9 +176,8 @@ export function useCampaignResults() {
   function reset() {
     setDraft(DEFAULT_CAMPAIGN_FILTERS);
     setApplied(DEFAULT_CAMPAIGN_FILTERS);
-    setManualErrors({});
-    setSubmittedValidation(false);
-    setSaveError(null);
+    setSlabs([]);
+    setActionError(null);
     setPage(1);
     setRefreshTick((t) => t + 1);
   }
@@ -171,10 +207,9 @@ export function useCampaignResults() {
     const previousRecord = records.find((r) => r.id === id);
     if (!previousRecord) return;
 
-    setSaveError(null);
+    setActionError(null);
     setSavingCells((prev) => ({ ...prev, [cellKey]: true }));
 
-    // Optimistic update so the dropdown reflects the new status immediately
     setRecords((prev) =>
       prev.map((r) => (r.id === id ? applyStageApprovalUpdate(r, stage, status) : r))
     );
@@ -182,14 +217,16 @@ export function useCampaignResults() {
     try {
       const saved = await updateCampaignApproval({ id, stage, status });
       setRecords((prev) => prev.map((r) => (r.id === id ? saved : r)));
+      if (detailsId === id) {
+        setDetailsRecord(saved);
+      }
     } catch (err) {
-      // Roll back optimistic state on failure
       setRecords((prev) => prev.map((r) => (r.id === id ? previousRecord : r)));
       const message =
         err instanceof CampaignResultsServiceError
           ? err.message
           : "Unable to save approval status. Please try again.";
-      setSaveError(message);
+      setActionError(message);
     } finally {
       setSavingCells((prev) => {
         const next = { ...prev };
@@ -199,19 +236,92 @@ export function useCampaignResults() {
     }
   }
 
+  async function loadDetailsById(id: string) {
+    const reqId = ++detailsRequestIdRef.current;
+    setDetailsLoading(true);
+    setDetailsError(null);
+
+    try {
+      const data = await fetchCampaignResultById(id);
+      if (reqId !== detailsRequestIdRef.current) return;
+      setDetailsRecord(data);
+      setDetailsLoading(false);
+    } catch (err) {
+      if (reqId !== detailsRequestIdRef.current) return;
+      const message =
+        err instanceof CampaignResultsServiceError
+          ? err.message
+          : "Unable to load campaign result details. Please try again.";
+      setDetailsError(message);
+      setDetailsLoading(false);
+    }
+  }
+
+  function openDetails(record: CampaignResultRecord) {
+    setDetailsId(record.id);
+    setDetailsRecord(record);
+    setDetailsOpen(true);
+    void loadDetailsById(record.id);
+  }
+
+  function closeDetails() {
+    setDetailsOpen(false);
+  }
+
+  function retryDetails() {
+    if (detailsId) {
+      void loadDetailsById(detailsId);
+    }
+  }
+
+  async function exportResults() {
+    if (!canExport || exportingRef.current || total === 0) return;
+
+    exportingRef.current = true;
+    setExporting(true);
+    setActionError(null);
+
+    try {
+      const allRecords = await fetchAllMatchingCampaignResultsForExport({
+        campaignName: applied.campaignName || undefined,
+        slabId: applied.slabId || undefined,
+        approvedBy: applied.approvedBy || undefined,
+        sort,
+      });
+
+      if (allRecords.length === 0) {
+        setActionError("No matching records available to export.");
+        return;
+      }
+
+      downloadCampaignResultsXlsx(allRecords);
+    } catch (err) {
+      const message =
+        err instanceof CampaignResultsServiceError
+          ? err.message
+          : "Unable to export campaign results. Please try again.";
+      setActionError(message);
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  }
+
   const isUnauthorized =
     !canView || error?.code === "UNAUTHORIZED" || error?.code === "FORBIDDEN";
 
   return {
     canView,
     canEdit,
+    canExport,
     isUnauthorized,
     draft,
     applied,
-    fromDateError,
-    toDateError,
-    updateFilter,
-    setFieldManualError,
+    slabs,
+    slabsLoading,
+    changeCampaignName,
+    changeSlab,
+    changeApprovedBy,
     search,
     reset,
     retry,
@@ -226,10 +336,19 @@ export function useCampaignResults() {
     toggleSort,
     loading,
     error,
-    saveError,
-    dismissSaveError: () => setSaveError(null),
+    actionError,
+    dismissActionError: () => setActionError(null),
     savingCells,
     updateApproval,
+    exporting,
+    exportResults,
+    detailsOpen,
+    detailsRecord,
+    detailsLoading,
+    detailsError,
+    openDetails,
+    closeDetails,
+    retryDetails,
     source,
     hasActiveFilters: hasActiveCampaignFilters(applied),
     activeFilterCount: countActiveCampaignFilters(applied),

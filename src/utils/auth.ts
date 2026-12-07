@@ -1,7 +1,7 @@
 export type AdminRole =
   | "super_admin"
   | "campaign_viewer"
-  | "case_approver"
+  | "casc_approver"
   | "finance_approver"
   | "ho_commercial"
   | "guest";
@@ -10,7 +10,8 @@ export type Permission =
   | "sales_dashboard:view"
   | "influencer_overview:view"
   | "campaign_results:view"
-  | "campaign_results:edit";
+  | "campaign_results:edit"
+  | "campaign_results:export";
 
 export interface AuthSession {
   userId: string;
@@ -27,11 +28,17 @@ const ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
     "influencer_overview:view",
     "campaign_results:view",
     "campaign_results:edit",
+    "campaign_results:export",
   ],
-  campaign_viewer: ["sales_dashboard:view", "influencer_overview:view", "campaign_results:view"],
-  case_approver: ["campaign_results:view", "campaign_results:edit"],
-  finance_approver: ["campaign_results:view", "campaign_results:edit"],
-  ho_commercial: ["campaign_results:view", "campaign_results:edit"],
+  campaign_viewer: [
+    "sales_dashboard:view",
+    "influencer_overview:view",
+    "campaign_results:view",
+    "campaign_results:export",
+  ],
+  casc_approver: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
+  finance_approver: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
+  ho_commercial: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
   guest: [],
 };
 

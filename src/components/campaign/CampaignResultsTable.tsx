@@ -3,11 +3,13 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  EyeIcon,
   InboxIcon,
   RefreshCwIcon,
   SearchXIcon,
 } from "lucide-react";
-import { SelectField, type SelectOption } from "../ui/SelectField";
+import { SelectField } from "../ui/SelectField";
+import { StatusBadge } from "../ui/StatusBadge";
 import type {
   ApprovalStageKey,
   ApprovalStatus,
@@ -15,7 +17,11 @@ import type {
   CampaignSortKey,
   CampaignSortRule,
 } from "../../types/campaignResults";
-import { formatMaskedMobile, formatPostalCode } from "../../utils/campaignResults";
+import {
+  APPROVAL_STATUS_OPTIONS,
+  formatMobileNumber,
+  formatSlabValue,
+} from "../../utils/campaignResults";
 
 interface CampaignResultsTableProps {
   records: CampaignResultRecord[];
@@ -27,37 +33,41 @@ interface CampaignResultsTableProps {
   sort: CampaignSortRule | null;
   onSort: (key: CampaignSortKey) => void;
   onApprovalChange: (id: string, stage: ApprovalStageKey, status: ApprovalStatus) => void;
+  onViewDetails: (record: CampaignResultRecord) => void;
   onResetFilters: () => void;
   onRetry: () => void;
 }
 
 interface ColumnConfig {
-  key: CampaignSortKey;
+  key: CampaignSortKey | "action";
   label: string;
   secondaryLabel?: string;
   minWidth?: string;
+  sortable?: boolean;
+  align?: "left" | "center";
 }
 
 const COLUMNS: ColumnConfig[] = [
-  { key: "painterName", label: "Painter Name", minWidth: "min-w-[150px]" },
-  { key: "mobile", label: "Mobile", minWidth: "min-w-[125px]" },
-  { key: "address", label: "Address", minWidth: "min-w-[190px]" },
-  { key: "city", label: "City", minWidth: "min-w-[115px]" },
-  { key: "pinCode", label: "PIN / ZIP Code", minWidth: "min-w-[115px]" },
-  { key: "approvedByCase", label: "Approved By CASE", minWidth: "min-w-[148px]" },
-  { key: "approvedByFinance", label: "Approved By Finance", minWidth: "min-w-[152px]" },
+  { key: "campaignName", label: "Campaign Name", minWidth: "min-w-[140px]", sortable: true },
+  { key: "painterName", label: "Painter Name", minWidth: "min-w-[155px]", sortable: true },
+  { key: "mobile", label: "Mobile", minWidth: "min-w-[125px]", sortable: true },
+  { key: "slabName", label: "Slab", minWidth: "min-w-[140px]", sortable: true },
+  { key: "approvedByCasc", label: "Approved By CASC", minWidth: "min-w-[145px]", sortable: true },
+  {
+    key: "approvedByFinance",
+    label: "Approved By Finance",
+    minWidth: "min-w-[150px]",
+    sortable: true,
+  },
   {
     key: "approvedByHoCommercial",
     label: "Approved By",
     secondaryLabel: "HO Commercial",
-    minWidth: "min-w-[148px]",
+    minWidth: "min-w-[145px]",
+    sortable: true,
   },
-  { key: "finalApproved", label: "Final Approved", minWidth: "min-w-[148px]" },
-];
-
-const APPROVAL_OPTIONS: SelectOption[] = [
-  { value: "Approved", label: "Approved" },
-  { value: "Not Approved", label: "Not Approved" },
+  { key: "finalApproved", label: "Final Approved", minWidth: "min-w-[130px]", sortable: true },
+  { key: "action", label: "Action", minWidth: "min-w-[76px]", sortable: false, align: "center" },
 ];
 
 export function CampaignResultsTable({
@@ -70,6 +80,7 @@ export function CampaignResultsTable({
   sort,
   onSort,
   onApprovalChange,
+  onViewDetails,
   onResetFilters,
   onRetry,
 }: CampaignResultsTableProps) {
@@ -105,20 +116,32 @@ export function CampaignResultsTable({
       aria-label="Campaign results table, scroll horizontally to view all columns"
       aria-busy={loading}
     >
-      <table className="w-full min-w-[1220px] border-collapse text-left">
+      <table className="w-full min-w-[1140px] border-collapse text-left">
         <thead className="bg-thead">
           <tr>
-            {COLUMNS.map((col) => (
-              <SortableColumnHeader
-                key={col.key}
-                label={col.label}
-                secondaryLabel={col.secondaryLabel}
-                sortKey={col.key}
-                minWidth={col.minWidth}
-                sort={sort}
-                onSort={onSort}
-              />
-            ))}
+            {COLUMNS.map((col) =>
+              col.sortable ? (
+                <SortableColumnHeader
+                  key={col.key}
+                  label={col.label}
+                  secondaryLabel={col.secondaryLabel}
+                  sortKey={col.key as CampaignSortKey}
+                  minWidth={col.minWidth}
+                  sort={sort}
+                  onSort={onSort}
+                />
+              ) : (
+                <th
+                  key={col.key}
+                  scope="col"
+                  className={`px-3 py-2.5 text-sm font-semibold text-ink ${
+                    col.align === "center" ? "text-center" : ""
+                  } ${col.minWidth ?? ""}`}
+                >
+                  {col.label}
+                </th>
+              )
+            )}
           </tr>
         </thead>
         <tbody>
@@ -153,76 +176,72 @@ export function CampaignResultsTable({
               </td>
             </tr>
           ) : (
-            records.map((record) => {
-              const allStagesApproved =
-                record.approvedByCase === "Approved" &&
-                record.approvedByFinance === "Approved" &&
-                record.approvedByHoCommercial === "Approved";
-
-              const finalOptions: SelectOption[] = APPROVAL_OPTIONS.map((opt) => ({
-                ...opt,
-                disabled: opt.value === "Approved" && !allStagesApproved,
-              }));
-
-              return (
-                <tr
-                  key={record.id}
-                  className="border-t border-line transition-colors duration-150 hover:bg-[#FAFAFC]"
-                >
-                  <td className="max-w-[180px] px-3 py-2.5 text-sm font-medium text-ink">
-                    <TruncatedValue value={record.painterName} fallback="—" />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-soft">
-                    {formatMaskedMobile(record.mobile)}
-                  </td>
-                  <td className="max-w-[220px] px-3 py-2.5 text-sm text-ink-soft">
-                    <TruncatedValue value={record.address} fallback="—" />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink">
-                    {record.city?.trim() || "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-soft">
-                    {formatPostalCode(record.pinCode)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+            records.map((record) => (
+              <tr
+                key={record.id}
+                className="border-t border-line transition-colors duration-150 hover:bg-[#FAFAFC]"
+              >
+                <td className="whitespace-nowrap px-3 py-2.5 text-sm font-medium text-ink">
+                  {record.campaignName}
+                </td>
+                <td className="max-w-[180px] px-3 py-2.5 text-sm font-medium text-ink">
+                  <TruncatedValue value={record.painterName} fallback="-" />
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-soft">
+                  {formatMobileNumber(record.mobile)}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink-soft">
+                  {formatSlabValue(record.slabName)}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5">
+                  {canEdit ? (
                     <SelectField
-                      id={`${record.id}-case`}
-                      ariaLabel={`Approved By CASE for ${record.painterName}`}
-                      value={record.approvedByCase}
-                      options={APPROVAL_OPTIONS}
+                      id={`${record.id}-casc`}
+                      ariaLabel={`Approved By CASC for ${record.painterName}`}
+                      value={record.approvedByCasc}
+                      options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[136px]"
-                      disabled={!canEdit || Boolean(savingCells[`${record.id}:approvedByCase`])}
+                      className="w-[126px]"
+                      disabled={Boolean(savingCells[`${record.id}:approvedByCasc`])}
                       onChange={(status) =>
-                        onApprovalChange(record.id, "approvedByCase", status as ApprovalStatus)
+                        onApprovalChange(record.id, "approvedByCasc", status as ApprovalStatus)
                       }
                     />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+                  ) : (
+                    <StatusBadge status={record.approvedByCasc} stageLabel="Approved By CASC" />
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5">
+                  {canEdit ? (
                     <SelectField
                       id={`${record.id}-finance`}
                       ariaLabel={`Approved By Finance for ${record.painterName}`}
                       value={record.approvedByFinance}
-                      options={APPROVAL_OPTIONS}
+                      options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[136px]"
-                      disabled={!canEdit || Boolean(savingCells[`${record.id}:approvedByFinance`])}
+                      className="w-[126px]"
+                      disabled={Boolean(savingCells[`${record.id}:approvedByFinance`])}
                       onChange={(status) =>
                         onApprovalChange(record.id, "approvedByFinance", status as ApprovalStatus)
                       }
                     />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
+                  ) : (
+                    <StatusBadge
+                      status={record.approvedByFinance}
+                      stageLabel="Approved By Finance"
+                    />
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5">
+                  {canEdit ? (
                     <SelectField
                       id={`${record.id}-ho`}
                       ariaLabel={`Approved By HO Commercial for ${record.painterName}`}
                       value={record.approvedByHoCommercial}
-                      options={APPROVAL_OPTIONS}
+                      options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
-                      className="w-[136px]"
-                      disabled={
-                        !canEdit || Boolean(savingCells[`${record.id}:approvedByHoCommercial`])
-                      }
+                      className="w-[126px]"
+                      disabled={Boolean(savingCells[`${record.id}:approvedByHoCommercial`])}
                       onChange={(status) =>
                         onApprovalChange(
                           record.id,
@@ -231,29 +250,29 @@ export function CampaignResultsTable({
                         )
                       }
                     />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
-                    <SelectField
-                      id={`${record.id}-final`}
-                      ariaLabel={`Final Approved for ${record.painterName}`}
-                      value={record.finalApproved}
-                      options={finalOptions}
-                      size="sm"
-                      className="w-[136px]"
-                      disabled={!canEdit || Boolean(savingCells[`${record.id}:finalApproved`])}
-                      title={
-                        !allStagesApproved
-                          ? "CASE, Finance, and HO Commercial must all be Approved first"
-                          : undefined
-                      }
-                      onChange={(status) =>
-                        onApprovalChange(record.id, "finalApproved", status as ApprovalStatus)
-                      }
+                  ) : (
+                    <StatusBadge
+                      status={record.approvedByHoCommercial}
+                      stageLabel="Approved By HO Commercial"
                     />
-                  </td>
-                </tr>
-              );
-            })
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5">
+                  <StatusBadge status={record.finalApproved} stageLabel="Final Approved" />
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => onViewDetails(record)}
+                    title="View Details"
+                    aria-label={`View details for ${record.painterName}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink transition-colors duration-150 hover:bg-field hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                  >
+                    <EyeIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            ))
           )}
         </tbody>
       </table>
@@ -351,7 +370,13 @@ function LoadingSkeletonRows() {
             <td key={`${idx}-${col.key}`} className="px-3 py-3">
               <div
                 className={`animate-pulse rounded bg-field ${
-                  colIdx >= 5 ? "h-9 w-[136px] rounded-md" : colIdx === 2 ? "h-4 w-40" : "h-4 w-24"
+                  colIdx >= 4 && colIdx <= 6
+                    ? "h-9 w-[126px] rounded-md"
+                    : colIdx === 7
+                      ? "h-6 w-24 rounded-full"
+                      : colIdx === 8
+                        ? "mx-auto h-8 w-8 rounded-md"
+                        : "h-4 w-24"
                 }`}
               />
             </td>
