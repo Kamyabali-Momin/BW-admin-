@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, ClockIcon, MinusIcon, XCircleIcon } from "lucide-react";
+import { CheckCircle2Icon, ClockIcon, XCircleIcon } from "lucide-react";
 import type { ApprovalStatus, PopupFieldsStatus } from "../../types/campaignResults";
 
 export type ChipStatusValue = ApprovalStatus | PopupFieldsStatus;
@@ -33,7 +33,7 @@ const STATUS_STYLES: Record<
   },
   No: {
     wrapper: "border-line bg-field text-ink-soft",
-    icon: MinusIcon,
+    icon: XCircleIcon,
   },
 };
 
