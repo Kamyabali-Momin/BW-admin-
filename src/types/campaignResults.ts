@@ -1,9 +1,8 @@
 export type ApprovalStatus = "Approved" | "Pending" | "Rejected";
 
-export type ApprovalStageKey =
-  | "approvedByCasc"
-  | "approvedByFinance"
-  | "approvedByHoCommercial";
+export type ApprovalStageKey = "approvedByFinance" | "approvedByCasc";
+
+export type PopupFieldsStatus = "Yes" | "No";
 
 export type CampaignNameOption =
   | ""
@@ -12,7 +11,7 @@ export type CampaignNameOption =
   | "Lakshaya 2.0"
   | "Seep Guard";
 
-export type ApprovedByFilter = "" | "CASC" | "Finance" | "HO Commercial";
+export type ApprovedByFilter = "" | "Finance" | "CASC";
 
 export interface CampaignSlabOption {
   id: string;
@@ -33,6 +32,13 @@ export interface SlabDetailItem {
   rewardPoints?: number;
 }
 
+export interface AddressInfo {
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  pinCode: string | null;
+}
+
 export interface CampaignResultRecord {
   id: string;
   campaignId: string;
@@ -43,17 +49,17 @@ export interface CampaignResultRecord {
   painterName: string;
   inflCode: string;
   mobile: string | null;
-  address: string | null;
-  city: string | null;
-  pinCode: string | null;
+  registeredAddress: AddressInfo;
+  popupAddress: AddressInfo | null;
   pointsEarned: number | null;
   slabId: string | null;
   slabName: string | null;
   slabDetails: SlabDetailItem[] | string | null;
-  approvedByCasc: ApprovalStatus;
+  giftChoose: string | null;
+  popupFields: PopupFieldsStatus;
   approvedByFinance: ApprovalStatus;
-  approvedByHoCommercial: ApprovalStatus;
-  /** Automatically calculated read-only status derived from CASC, Finance, and HO Commercial */
+  approvedByCasc: ApprovalStatus;
+  /** Automatically calculated read-only status derived from Finance and CASC approvals */
   finalApproved: ApprovalStatus;
 }
 
@@ -65,7 +71,8 @@ export interface UpdateCampaignApprovalPayload {
 
 export interface CampaignResultsFilterValues {
   campaignName: CampaignNameOption;
-  slabId: string; // "" when Not Selected
+  slabId: string;
+  mobileNumber: string;
   approvedBy: ApprovedByFilter;
 }
 
@@ -73,13 +80,11 @@ export type CampaignSortKey =
   | "campaignName"
   | "painterName"
   | "mobile"
-  | "address"
-  | "city"
-  | "pinCode"
   | "slabName"
-  | "approvedByCasc"
+  | "giftChoose"
+  | "popupFields"
   | "approvedByFinance"
-  | "approvedByHoCommercial"
+  | "approvedByCasc"
   | "finalApproved";
 
 export interface CampaignSortRule {
@@ -90,6 +95,7 @@ export interface CampaignSortRule {
 export interface CampaignResultsQuery {
   campaignName?: Exclude<CampaignNameOption, "">;
   slabId?: string;
+  mobileNumber?: string;
   approvedBy?: Exclude<ApprovedByFilter, "">;
   page: number;
   pageSize: number;

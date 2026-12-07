@@ -19,6 +19,7 @@ import type {
 } from "../../types/campaignResults";
 import {
   APPROVAL_STATUS_OPTIONS,
+  formatGiftValue,
   formatMobileNumber,
   formatSlabValue,
 } from "../../utils/campaignResults";
@@ -41,31 +42,25 @@ interface CampaignResultsTableProps {
 interface ColumnConfig {
   key: CampaignSortKey | "action";
   label: string;
-  secondaryLabel?: string;
   minWidth?: string;
   sortable?: boolean;
   align?: "left" | "center";
 }
 
 const COLUMNS: ColumnConfig[] = [
-  { key: "campaignName", label: "Campaign Name", minWidth: "min-w-[140px]", sortable: true },
+  { key: "campaignName", label: "Campaign Name", minWidth: "min-w-[138px]", sortable: true },
   { key: "painterName", label: "Painter Name", minWidth: "min-w-[155px]", sortable: true },
   { key: "mobile", label: "Mobile", minWidth: "min-w-[125px]", sortable: true },
-  { key: "slabName", label: "Slab", minWidth: "min-w-[140px]", sortable: true },
-  { key: "approvedByCasc", label: "Approved By CASC", minWidth: "min-w-[145px]", sortable: true },
+  { key: "slabName", label: "Slab", minWidth: "min-w-[95px]", sortable: true },
+  { key: "giftChoose", label: "Gift Choose", minWidth: "min-w-[135px]", sortable: true },
+  { key: "popupFields", label: "Popup Fields", minWidth: "min-w-[115px]", sortable: true },
   {
     key: "approvedByFinance",
     label: "Approved By Finance",
-    minWidth: "min-w-[150px]",
+    minWidth: "min-w-[180px]",
     sortable: true,
   },
-  {
-    key: "approvedByHoCommercial",
-    label: "Approved By",
-    secondaryLabel: "HO Commercial",
-    minWidth: "min-w-[145px]",
-    sortable: true,
-  },
+  { key: "approvedByCasc", label: "Approved By CASC", minWidth: "min-w-[180px]", sortable: true },
   { key: "finalApproved", label: "Final Approved", minWidth: "min-w-[130px]", sortable: true },
   { key: "action", label: "Action", minWidth: "min-w-[76px]", sortable: false, align: "center" },
 ];
@@ -116,7 +111,7 @@ export function CampaignResultsTable({
       aria-label="Campaign results table, scroll horizontally to view all columns"
       aria-busy={loading}
     >
-      <table className="w-full min-w-[1140px] border-collapse text-left">
+      <table className="w-full min-w-[1280px] border-collapse text-left">
         <thead className="bg-thead">
           <tr>
             {COLUMNS.map((col) =>
@@ -124,7 +119,6 @@ export function CampaignResultsTable({
                 <SortableColumnHeader
                   key={col.key}
                   label={col.label}
-                  secondaryLabel={col.secondaryLabel}
                   sortKey={col.key as CampaignSortKey}
                   minWidth={col.minWidth}
                   sort={sort}
@@ -193,28 +187,11 @@ export function CampaignResultsTable({
                 <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink-soft">
                   {formatSlabValue(record.slabName)}
                 </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-sm text-ink">
+                  {formatGiftValue(record.giftChoose)}
+                </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
-                  {canEdit ? (
-                    <SelectField
-                      id={`${record.id}-casc`}
-                      ariaLabel={`Approved By CASC for ${record.painterName}`}
-                      value={record.approvedByCasc === "Pending" ? "" : record.approvedByCasc}
-                      placeholder="-- Select an option --"
-                      options={APPROVAL_STATUS_OPTIONS}
-                      size="sm"
-                      className="w-[172px]"
-                      disabled={Boolean(savingCells[`${record.id}:approvedByCasc`])}
-                      onChange={(status) =>
-                        onApprovalChange(
-                          record.id,
-                          "approvedByCasc",
-                          (status || "Pending") as ApprovalStatus
-                        )
-                      }
-                    />
-                  ) : (
-                    <StatusBadge status={record.approvedByCasc} stageLabel="Approved By CASC" />
-                  )}
+                  <StatusBadge status={record.popupFields} stageLabel="Popup Fields" />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
                   {canEdit ? (
@@ -245,31 +222,24 @@ export function CampaignResultsTable({
                 <td className="whitespace-nowrap px-3 py-2.5">
                   {canEdit ? (
                     <SelectField
-                      id={`${record.id}-ho`}
-                      ariaLabel={`Approved By HO Commercial for ${record.painterName}`}
-                      value={
-                        record.approvedByHoCommercial === "Pending"
-                          ? ""
-                          : record.approvedByHoCommercial
-                      }
+                      id={`${record.id}-casc`}
+                      ariaLabel={`Approved By CASC for ${record.painterName}`}
+                      value={record.approvedByCasc === "Pending" ? "" : record.approvedByCasc}
                       placeholder="-- Select an option --"
                       options={APPROVAL_STATUS_OPTIONS}
                       size="sm"
                       className="w-[172px]"
-                      disabled={Boolean(savingCells[`${record.id}:approvedByHoCommercial`])}
+                      disabled={Boolean(savingCells[`${record.id}:approvedByCasc`])}
                       onChange={(status) =>
                         onApprovalChange(
                           record.id,
-                          "approvedByHoCommercial",
+                          "approvedByCasc",
                           (status || "Pending") as ApprovalStatus
                         )
                       }
                     />
                   ) : (
-                    <StatusBadge
-                      status={record.approvedByHoCommercial}
-                      stageLabel="Approved By HO Commercial"
-                    />
+                    <StatusBadge status={record.approvedByCasc} stageLabel="Approved By CASC" />
                   )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
@@ -334,14 +304,12 @@ function TruncatedValue({
 
 function SortableColumnHeader({
   label,
-  secondaryLabel,
   sortKey,
   minWidth = "",
   sort,
   onSort,
 }: {
   label: string;
-  secondaryLabel?: string;
   sortKey: CampaignSortKey;
   minWidth?: string;
   sort: CampaignSortRule | null;
@@ -352,25 +320,17 @@ function SortableColumnHeader({
   const Icon = !active ? ArrowUpDownIcon : active.dir === "asc" ? ArrowUpIcon : ArrowDownIcon;
 
   return (
-    <th scope="col" aria-sort={ariaSort} className={`px-1.5 py-1.5 align-middle ${minWidth}`}>
+    <th scope="col" aria-sort={ariaSort} className={`whitespace-nowrap px-1.5 py-1.5 ${minWidth}`}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-sm font-semibold leading-tight text-ink transition-colors duration-150 hover:bg-[#E6E6E9] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        className="flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#E6E6E9] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
       >
         <Icon
           className={`h-3.5 w-3.5 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`}
           aria-hidden="true"
         />
-        <span className={secondaryLabel ? "whitespace-normal" : "whitespace-nowrap"}>
-          {label}
-          {secondaryLabel && (
-            <>
-              <br />
-              {secondaryLabel}
-            </>
-          )}
-        </span>
+        <span>{label}</span>
       </button>
     </th>
   );
@@ -385,11 +345,11 @@ function LoadingSkeletonRows() {
             <td key={`${idx}-${col.key}`} className="px-3 py-3">
               <div
                 className={`animate-pulse rounded bg-field ${
-                  colIdx >= 4 && colIdx <= 6
-                    ? "h-9 w-[126px] rounded-md"
-                    : colIdx === 7
-                      ? "h-6 w-24 rounded-full"
-                      : colIdx === 8
+                  colIdx === 6 || colIdx === 7
+                    ? "h-9 w-[172px] rounded-md"
+                    : colIdx === 5 || colIdx === 8
+                      ? "h-6 w-20 rounded-full"
+                      : colIdx === 9
                         ? "mx-auto h-8 w-8 rounded-md"
                         : "h-4 w-24"
                 }`}

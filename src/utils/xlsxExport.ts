@@ -1,18 +1,16 @@
 import { format } from "date-fns";
 import type { CampaignResultRecord } from "../types/campaignResults";
-import { formatMobileNumber, formatPostalCode, formatSlabValue } from "./campaignResults";
+import { formatGiftValue, formatMobileNumber, formatSlabValue } from "./campaignResults";
 
 const EXPORT_HEADERS = [
   "Campaign Name",
   "Painter Name",
   "Mobile",
-  "Address",
-  "City",
-  "PIN / ZIP Code",
   "Slab",
-  "Approved By CASC",
+  "Gift Choose",
+  "Popup Fields",
   "Approved By Finance",
-  "Approved By HO Commercial",
+  "Approved By CASC",
   "Final Approved",
 ] as const;
 
@@ -169,13 +167,11 @@ export function buildCampaignResultsXlsxBytes(records: CampaignResultRecord[]): 
       r.campaignName,
       r.painterName,
       formatMobileNumber(r.mobile),
-      r.address?.trim() || "-",
-      r.city?.trim() || "-",
-      formatPostalCode(r.pinCode),
       formatSlabValue(r.slabName),
-      r.approvedByCasc,
+      formatGiftValue(r.giftChoose),
+      r.popupFields,
       r.approvedByFinance,
-      r.approvedByHoCommercial,
+      r.approvedByCasc,
       r.finalApproved,
     ]),
   ];

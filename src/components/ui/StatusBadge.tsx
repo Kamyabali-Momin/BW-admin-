@@ -1,13 +1,15 @@
-import { CheckCircle2Icon, ClockIcon, XCircleIcon } from "lucide-react";
-import type { ApprovalStatus } from "../../types/campaignResults";
+import { CheckCircle2Icon, ClockIcon, MinusIcon, XCircleIcon } from "lucide-react";
+import type { ApprovalStatus, PopupFieldsStatus } from "../../types/campaignResults";
+
+export type ChipStatusValue = ApprovalStatus | PopupFieldsStatus;
 
 interface StatusBadgeProps {
-  status: ApprovalStatus;
+  status: ChipStatusValue;
   stageLabel?: string;
 }
 
 const STATUS_STYLES: Record<
-  ApprovalStatus,
+  ChipStatusValue,
   {
     wrapper: string;
     icon: typeof CheckCircle2Icon;
@@ -24,6 +26,14 @@ const STATUS_STYLES: Record<
   Rejected: {
     wrapper: "border-[#F8C8D2] bg-[#FDECEF] text-[#D62849]",
     icon: XCircleIcon,
+  },
+  Yes: {
+    wrapper: "border-[#BFE8D1] bg-[#E3F6EC] text-[#1F9D5C]",
+    icon: CheckCircle2Icon,
+  },
+  No: {
+    wrapper: "border-line bg-field text-ink-soft",
+    icon: MinusIcon,
   },
 };
 

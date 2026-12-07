@@ -1,9 +1,8 @@
 export type AdminRole =
   | "super_admin"
   | "campaign_viewer"
-  | "casc_approver"
   | "finance_approver"
-  | "ho_commercial"
+  | "casc_approver"
   | "guest";
 
 export type Permission =
@@ -36,9 +35,8 @@ const ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
     "campaign_results:view",
     "campaign_results:export",
   ],
-  casc_approver: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
   finance_approver: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
-  ho_commercial: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
+  casc_approver: ["campaign_results:view", "campaign_results:edit", "campaign_results:export"],
   guest: [],
 };
 

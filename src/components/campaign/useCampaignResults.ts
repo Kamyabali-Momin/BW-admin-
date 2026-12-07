@@ -24,6 +24,7 @@ import {
   countActiveCampaignFilters,
   DEFAULT_CAMPAIGN_FILTERS,
   hasActiveCampaignFilters,
+  validateMobileSearch,
 } from "../../utils/campaignResults";
 import { downloadCampaignResultsXlsx } from "../../utils/xlsxExport";
 
@@ -35,6 +36,7 @@ export function useCampaignResults() {
 
   const [draft, setDraft] = useState<CampaignResultsFilterValues>(DEFAULT_CAMPAIGN_FILTERS);
   const [applied, setApplied] = useState<CampaignResultsFilterValues>(DEFAULT_CAMPAIGN_FILTERS);
+  const [submittedValidation, setSubmittedValidation] = useState(false);
   const [slabs, setSlabs] = useState<CampaignSlabOption[]>([]);
   const [slabsLoading, setSlabsLoading] = useState(false);
 
@@ -66,7 +68,9 @@ export function useCampaignResults() {
   const slabsRequestIdRef = useRef(0);
   const detailsRequestIdRef = useRef(0);
 
-  // Load slabs dynamically whenever Campaign Name changes
+  const rawMobileError = validateMobileSearch(draft.mobileNumber);
+  const mobileError = submittedValidation ? rawMobileError : undefined;
+
   useEffect(() => {
     const reqId = ++slabsRequestIdRef.current;
     const controller = new AbortController();
@@ -96,7 +100,6 @@ export function useCampaignResults() {
     };
   }, [canView, draft.campaignName]);
 
-  // Fetch paginated campaign results
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     const controller = new AbortController();
@@ -113,6 +116,7 @@ export function useCampaignResults() {
       {
         campaignName: applied.campaignName || undefined,
         slabId: applied.slabId || undefined,
+        mobileNumber: applied.mobileNumber.trim() || undefined,
         approvedBy: applied.approvedBy || undefined,
         page,
         pageSize,
@@ -162,11 +166,19 @@ export function useCampaignResults() {
     setDraft((prev) => ({ ...prev, slabId }));
   }
 
+  function changeMobileNumber(mobileNumber: string) {
+    setDraft((prev) => ({ ...prev, mobileNumber }));
+  }
+
   function changeApprovedBy(approvedBy: ApprovedByFilter) {
     setDraft((prev) => ({ ...prev, approvedBy }));
   }
 
   function search() {
+    setSubmittedValidation(true);
+    if (validateMobileSearch(draft.mobileNumber)) {
+      return;
+    }
     setActionError(null);
     setPage(1);
     setApplied({ ...draft });
@@ -176,6 +188,7 @@ export function useCampaignResults() {
   function reset() {
     setDraft(DEFAULT_CAMPAIGN_FILTERS);
     setApplied(DEFAULT_CAMPAIGN_FILTERS);
+    setSubmittedValidation(false);
     setSlabs([]);
     setActionError(null);
     setPage(1);
@@ -285,6 +298,7 @@ export function useCampaignResults() {
       const allRecords = await fetchAllMatchingCampaignResultsForExport({
         campaignName: applied.campaignName || undefined,
         slabId: applied.slabId || undefined,
+        mobileNumber: applied.mobileNumber.trim() || undefined,
         approvedBy: applied.approvedBy || undefined,
         sort,
       });
@@ -319,8 +333,10 @@ export function useCampaignResults() {
     applied,
     slabs,
     slabsLoading,
+    mobileError,
     changeCampaignName,
     changeSlab,
+    changeMobileNumber,
     changeApprovedBy,
     search,
     reset,

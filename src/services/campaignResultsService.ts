@@ -3,6 +3,7 @@ import {
   CAMPAIGN_RESULTS_MOCK_DATA,
 } from "../data/campaignResultsMock";
 import {
+  type AddressInfo,
   type CampaignNameOption,
   type CampaignOption,
   type CampaignResultRecord,
@@ -15,8 +16,10 @@ import {
 import { getAuthSession, hasPermission } from "../utils/auth";
 import {
   applyStageApprovalUpdate,
+  hasAddressValues,
   normalizeApprovalStatus,
   normalizeCampaignRecord,
+  resolvePopupFieldsStatus,
 } from "../utils/campaignResults";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -43,14 +46,56 @@ export function resetCampaignResultsMockStore() {
   mockRecordsStore = CAMPAIGN_RESULTS_MOCK_DATA.map(normalizeCampaignRecord);
 }
 
+function mapAddress(raw: unknown, fallback?: Partial<Record<string, unknown>>): AddressInfo | null {
+  if (raw && typeof raw === "object") {
+    const a = raw as Record<string, unknown>;
+    const info: AddressInfo = {
+      address: typeof a.address === "string" ? a.address : null,
+      city: typeof a.city === "string" ? a.city : null,
+      state: typeof a.state === "string" ? a.state : null,
+      pinCode: a.pinCode !== undefined && a.pinCode !== null ? String(a.pinCode) : null,
+    };
+    return hasAddressValues(info) ? info : null;
+  }
+  if (fallback) {
+    const info: AddressInfo = {
+      address: typeof fallback.address === "string" ? fallback.address : null,
+      city: typeof fallback.city === "string" ? fallback.city : null,
+      state: typeof fallback.state === "string" ? fallback.state : null,
+      pinCode:
+        fallback.pinCode !== undefined && fallback.pinCode !== null
+          ? String(fallback.pinCode)
+          : null,
+    };
+    return hasAddressValues(info) ? info : null;
+  }
+  return null;
+}
+
 function mapApiRecord(raw: unknown): CampaignResultRecord | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const id = typeof r.id === "string" || typeof r.id === "number" ? String(r.id) : "";
   const painterName = typeof r.painterName === "string" ? r.painterName.trim() : "";
   const campaignName =
-    typeof r.campaignName === "string" ? (r.campaignName.trim() as CampaignResultRecord["campaignName"]) : null;
+    typeof r.campaignName === "string"
+      ? (r.campaignName.trim() as CampaignResultRecord["campaignName"])
+      : null;
   if (!id || !painterName || !campaignName) return null;
+
+  const registeredAddress: AddressInfo = mapAddress(r.registeredAddress, {
+    address: r.address,
+    city: r.city,
+    state: r.state,
+    pinCode: r.pinCode,
+  }) ?? { address: null, city: null, state: null, pinCode: null };
+
+  const popupAddress = mapAddress(r.popupAddress, {
+    address: r.popupAddressLine,
+    city: r.popupCity,
+    state: r.popupState,
+    pinCode: r.popupPinCode,
+  });
 
   return normalizeCampaignRecord({
     id,
@@ -62,34 +107,46 @@ function mapApiRecord(raw: unknown): CampaignResultRecord | null {
     painterName,
     inflCode: typeof r.inflCode === "string" ? r.inflCode : "-",
     mobile: typeof r.mobile === "string" ? r.mobile : null,
-    address: typeof r.address === "string" ? r.address : null,
-    city: typeof r.city === "string" ? r.city : null,
-    pinCode: r.pinCode !== undefined && r.pinCode !== null ? String(r.pinCode) : null,
+    registeredAddress,
+    popupAddress,
     pointsEarned: typeof r.pointsEarned === "number" ? r.pointsEarned : null,
     slabId: typeof r.slabId === "string" ? r.slabId : null,
     slabName: typeof r.slabName === "string" ? r.slabName : null,
-    slabDetails: Array.isArray(r.slabDetails) || typeof r.slabDetails === "string" ? r.slabDetails : null,
-    // Support both approvedByCasc and legacy approvedByCase API keys without breaking contracts
-    approvedByCasc: normalizeApprovalStatus(r.approvedByCasc ?? r.approvedByCase),
+    slabDetails:
+      Array.isArray(r.slabDetails) || typeof r.slabDetails === "string" ? r.slabDetails : null,
+    giftChoose:
+      typeof r.giftChoose === "string"
+        ? r.giftChoose
+        : typeof r.selectedGift === "string"
+          ? r.selectedGift
+          : null,
+    popupFields: resolvePopupFieldsStatus(popupAddress),
     approvedByFinance: normalizeApprovalStatus(r.approvedByFinance),
-    approvedByHoCommercial: normalizeApprovalStatus(r.approvedByHoCommercial),
+    approvedByCasc: normalizeApprovalStatus(r.approvedByCasc ?? r.approvedByCase),
     finalApproved: normalizeApprovalStatus(r.finalApproved),
   });
 }
 
-function matchesFilters(record: CampaignResultRecord, query: Omit<CampaignResultsQuery, "page" | "pageSize">): boolean {
+function matchesFilters(
+  record: CampaignResultRecord,
+  query: Omit<CampaignResultsQuery, "page" | "pageSize">
+): boolean {
   if (query.campaignName && record.campaignName !== query.campaignName) {
     return false;
   }
   if (query.slabId && record.slabId !== query.slabId) {
     return false;
   }
-  if (query.approvedBy) {
-    if (query.approvedBy === "CASC" && record.approvedByCasc !== "Approved") return false;
-    if (query.approvedBy === "Finance" && record.approvedByFinance !== "Approved") return false;
-    if (query.approvedBy === "HO Commercial" && record.approvedByHoCommercial !== "Approved") {
+  if (query.mobileNumber) {
+    const searchDigits = query.mobileNumber.replace(/\D/g, "");
+    const recordDigits = (record.mobile ?? "").replace(/\D/g, "");
+    if (searchDigits && !recordDigits.includes(searchDigits)) {
       return false;
     }
+  }
+  if (query.approvedBy) {
+    if (query.approvedBy === "Finance" && record.approvedByFinance !== "Approved") return false;
+    if (query.approvedBy === "CASC" && record.approvedByCasc !== "Approved") return false;
   }
   return true;
 }
@@ -188,9 +245,7 @@ async function fetchJsonWithAuth(
   }
 }
 
-export async function fetchCampaignOptions(
-  options: FetchOptions = {}
-): Promise<CampaignOption[]> {
+export async function fetchCampaignOptions(options: FetchOptions = {}): Promise<CampaignOption[]> {
   const session = getAuthSession();
   if (!hasPermission("campaign_results:view", session)) {
     throw new CampaignResultsServiceError(
@@ -259,6 +314,7 @@ export async function fetchCampaignResults(
   const url = new URL(CAMPAIGN_RESULTS_ENDPOINT, API_BASE_URL);
   if (query.campaignName) url.searchParams.set("campaignName", query.campaignName);
   if (query.slabId) url.searchParams.set("slabId", query.slabId);
+  if (query.mobileNumber) url.searchParams.set("mobileNumber", query.mobileNumber);
   if (query.approvedBy) url.searchParams.set("approvedBy", query.approvedBy);
   url.searchParams.set("page", String(query.page));
   url.searchParams.set("pageSize", String(query.pageSize));
@@ -267,10 +323,11 @@ export async function fetchCampaignResults(
     url.searchParams.set("sortDir", query.sort.dir);
   }
 
-  const payload = (await fetchJsonWithAuth(url.toString(), { method: "GET" }, options.signal)) as Record<
-    string,
-    unknown
-  >;
+  const payload = (await fetchJsonWithAuth(
+    url.toString(),
+    { method: "GET" },
+    options.signal
+  )) as Record<string, unknown>;
   if (!payload || !Array.isArray(payload.records)) {
     throw new CampaignResultsServiceError(
       "Unable to load campaign results. Please try again.",
@@ -354,7 +411,10 @@ export async function fetchCampaignResultById(
     return found;
   }
 
-  const url = new URL(`${CAMPAIGN_RESULTS_ENDPOINT}/${encodeURIComponent(id)}`, API_BASE_URL).toString();
+  const url = new URL(
+    `${CAMPAIGN_RESULTS_ENDPOINT}/${encodeURIComponent(id)}`,
+    API_BASE_URL
+  ).toString();
   const json = await fetchJsonWithAuth(url, { method: "GET" }, options.signal);
   const mapped = mapApiRecord(json);
   if (!mapped) {

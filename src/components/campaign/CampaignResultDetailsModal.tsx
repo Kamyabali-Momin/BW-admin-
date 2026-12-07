@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircleIcon, Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react";
 import { StatusBadge } from "../ui/StatusBadge";
-import type { CampaignResultRecord } from "../../types/campaignResults";
+import type { AddressInfo, CampaignResultRecord } from "../../types/campaignResults";
 import {
   formatCampaignDate,
+  formatDisplayText,
+  formatGiftValue,
   formatMobileNumber,
   formatPostalCode,
   formatSlabValue,
@@ -59,7 +61,7 @@ export function CampaignResultDetailsModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-line bg-white shadow-lg"
+            className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-line bg-white shadow-lg"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
               <h2
@@ -103,7 +105,7 @@ export function CampaignResultDetailsModal({
                   </button>
                 </div>
               ) : record ? (
-                <div className="space-y-6">
+                <div className="space-y-5">
                   <DetailSection title="Campaign Information">
                     <DetailField label="Campaign Name" value={record.campaignName} />
                     <DetailField
@@ -123,17 +125,12 @@ export function CampaignResultDetailsModal({
                       label="Mobile Number"
                       value={formatMobileNumber(record.mobile)}
                     />
-                    <DetailField
-                      label="Address"
-                      value={record.address?.trim() || "-"}
-                      className="sm:col-span-2 lg:col-span-3"
-                    />
-                    <DetailField label="City" value={record.city?.trim() || "-"} />
-                    <DetailField
-                      label="PIN / ZIP Code"
-                      value={formatPostalCode(record.pinCode)}
-                    />
                   </DetailSection>
+
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <AddressSection title="Registered Address" info={record.registeredAddress} />
+                    <AddressSection title="Popup Address" info={record.popupAddress} />
+                  </div>
 
                   <DetailSection title="Reward Information">
                     <DetailField
@@ -145,6 +142,11 @@ export function CampaignResultDetailsModal({
                       }
                     />
                     <DetailField label="Slab" value={formatSlabValue(record.slabName)} />
+                    <DetailField label="Gift Choose" value={formatGiftValue(record.giftChoose)} />
+                    <div>
+                      <p className="mb-1.5 text-xs font-medium text-ink-muted">Popup Fields</p>
+                      <StatusBadge status={record.popupFields} stageLabel="Popup Fields" />
+                    </div>
                     <div className="sm:col-span-2 lg:col-span-3">
                       <p className="text-xs font-medium text-ink-muted">Slab Details</p>
                       <SlabDetailsView record={record} />
@@ -152,15 +154,6 @@ export function CampaignResultDetailsModal({
                   </DetailSection>
 
                   <DetailSection title="Approval Information">
-                    <div>
-                      <p className="mb-1.5 text-xs font-medium text-ink-muted">
-                        Approved By CASC
-                      </p>
-                      <StatusBadge
-                        status={record.approvedByCasc}
-                        stageLabel="Approved By CASC"
-                      />
-                    </div>
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-ink-muted">
                         Approved By Finance
@@ -172,11 +165,11 @@ export function CampaignResultDetailsModal({
                     </div>
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-ink-muted">
-                        Approved By HO Commercial
+                        Approved By CASC
                       </p>
                       <StatusBadge
-                        status={record.approvedByHoCommercial}
-                        stageLabel="Approved By HO Commercial"
+                        status={record.approvedByCasc}
+                        stageLabel="Approved By CASC"
                       />
                     </div>
                     <div>
@@ -210,6 +203,24 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
       <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         {children}
+      </div>
+    </section>
+  );
+}
+
+function AddressSection({ title, info }: { title: string; info: AddressInfo | null }) {
+  return (
+    <section className="rounded-md border border-line bg-field/40 p-4">
+      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <DetailField
+          label="Address"
+          value={formatDisplayText(info?.address)}
+          className="sm:col-span-2"
+        />
+        <DetailField label="City" value={formatDisplayText(info?.city)} />
+        <DetailField label="State" value={formatDisplayText(info?.state)} />
+        <DetailField label="PIN / ZIP Code" value={formatPostalCode(info?.pinCode)} />
       </div>
     </section>
   );

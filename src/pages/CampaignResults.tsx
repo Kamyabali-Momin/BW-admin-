@@ -19,7 +19,7 @@ export function CampaignResults() {
       <div className="min-w-0 max-w-full space-y-5">
         <PageHeaderCard
           title="Campaign Results"
-          description="Review painter campaign entries, rewards, and multi-stage approval statuses across CASC, Finance, and HO Commercial."
+          description="Review painter campaign entries, rewards, and approval statuses across Finance and CASC."
         />
         <section
           role="alert"
@@ -42,7 +42,7 @@ export function CampaignResults() {
     <div className="min-w-0 max-w-full space-y-5">
       <PageHeaderCard
         title="Campaign Results"
-        description="Review painter campaign entries, rewards, and multi-stage approval statuses across CASC, Finance, and HO Commercial."
+        description="Review painter campaign entries, rewards, and approval statuses across Finance and CASC."
       />
 
       <section className="rounded-lg bg-white px-4 py-5 shadow-card sm:px-6">
@@ -50,12 +50,14 @@ export function CampaignResults() {
           values={vm.draft}
           slabs={vm.slabs}
           slabsLoading={vm.slabsLoading}
+          mobileError={vm.mobileError}
           loading={vm.loading}
           exporting={vm.exporting}
           canExport={vm.canExport}
           hasRecordsToExport={vm.total > 0}
           onCampaignChange={vm.changeCampaignName}
           onSlabChange={vm.changeSlab}
+          onMobileChange={vm.changeMobileNumber}
           onApprovedByChange={vm.changeApprovedBy}
           onSearch={vm.search}
           onReset={vm.reset}
